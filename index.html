@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TalkBox</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #222222;
+    --orange: #FF6B00;
+    --orange-glow: rgba(255, 107, 0, 0.4);
+    --orange-dim: rgba(255, 107, 0, 0.15);
+    --green: #00FF88;
+    --green-dim: rgba(0, 255, 136, 0.15);
+    --red: #FF3344;
+    --text: #E8E8E8;
+    --text-dim: #555;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Rajdhani', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Scanline texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* Noise overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: -50%;
+    width: 200%;
+    height: 200%;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 99;
+    opacity: 0.4;
+  }
+
+  /* ============ SCREENS ============ */
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 400px;
+    padding: 24px;
+    gap: 0;
+    animation: fadeIn 0.3s ease;
+  }
+  .screen.active { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ============ CONNECT SCREEN ============ */
+  .logo {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--orange);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    opacity: 0.8;
+  }
+
+  .app-title {
+    font-family: var(--sans);
+    font-size: 52px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    color: var(--text);
+    margin-bottom: 4px;
+    line-height: 1;
+  }
+
+  .app-subtitle {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-bottom: 48px;
+  }
+
+  .panel {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    position: relative;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--orange);
+    border-radius: 4px 4px 0 0;
+  }
+
+  .field-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--orange);
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .room-input {
+    width: 100%;
+    background: #0a0a0a;
+    border: 1px solid #2a2a2a;
+    border-radius: 3px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 22px;
+    letter-spacing: 6px;
+    color: var(--text);
+    text-align: center;
+    text-transform: uppercase;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    margin-bottom: 16px;
+  }
+
+  .room-input::placeholder {
+    color: #333;
+    letter-spacing: 4px;
+    font-size: 16px;
+  }
+
+  .room-input:focus {
+    border-color: var(--orange);
+    box-shadow: 0 0 0 1px var(--orange-dim), 0 0 20px var(--orange-dim);
+  }
+
+  .name-input {
+    width: 100%;
+    background: #0a0a0a;
+    border: 1px solid #2a2a2a;
+    border-radius: 3px;
+    padding: 12px 16px;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: var(--text);
+    text-align: center;
+    text-transform: uppercase;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    margin-bottom: 20px;
+  }
+
+  .name-input::placeholder { color: #333; }
+
+  .name-input:focus {
+    border-color: var(--orange);
+    box-shadow: 0 0 0 1px var(--orange-dim), 0 0 20px var(--orange-dim);
+  }
+
+  .connect-btn {
+    width: 100%;
+    padding: 16px;
+    background: var(--orange);
+    border: none;
+    border-radius: 3px;
+    font-family: var(--sans);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: #000;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .connect-btn:active {
+    transform: scale(0.98);
+    background: #cc5500;
+  }
+
+  .connect-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.1);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .connect-btn:hover::after { opacity: 1; }
+
+  .hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 20px;
+    letter-spacing: 1px;
+    line-height: 1.6;
+  }
+
+  /* ============ MAIN SCREEN ============ */
+  .top-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+  }
+
+  .room-info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .room-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+  }
+
+  .room-name {
+    font-family: var(--mono);
+    font-size: 20px;
+    letter-spacing: 4px;
+    color: var(--orange);
+    font-weight: bold;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 8px 14px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+
+  .status-dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse-green 2s infinite; }
+  .status-dot.offline { background: var(--text-dim); }
+  .status-dot.recording { background: var(--orange); box-shadow: 0 0 8px var(--orange); animation: pulse-orange 0.6s infinite; }
+
+  @keyframes pulse-green {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  @keyframes pulse-orange {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.8; }
+  }
+
+  .status-text {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  /* VU meter / waveform display */
+  .vu-display {
+    width: 100%;
+    height: 48px;
+    background: #0a0a0a;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 8px 16px;
+    margin-bottom: 32px;
+    overflow: hidden;
+  }
+
+  .vu-bar {
+    flex: 1;
+    max-width: 8px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 1px;
+    transition: height 0.05s, background 0.1s;
+  }
+
+  /* PTT Button */
+  .ptt-container {
+    position: relative;
+    margin-bottom: 32px;
+  }
+
+  .ptt-ring {
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+    border: 1px solid var(--orange-dim);
+    transition: all 0.3s;
+    pointer-events: none;
+  }
+
+  .ptt-ring-2 {
+    position: absolute;
+    inset: -24px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 107, 0, 0.08);
+    transition: all 0.3s;
+    pointer-events: none;
+  }
+
+  .ptt-btn {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2a1a0a, #1a0d00);
+    border: 3px solid var(--orange);
+    box-shadow: 
+      0 0 0 1px rgba(255,107,0,0.2),
+      0 0 30px rgba(255,107,0,0.15),
+      inset 0 2px 4px rgba(255,255,255,0.05),
+      inset 0 -2px 8px rgba(0,0,0,0.5);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.1s;
+    user-select: none;
+    -webkit-user-select: none;
+    position: relative;
+    outline: none;
+  }
+
+  .ptt-icon {
+    width: 48px;
+    height: 48px;
+    color: var(--orange);
+    transition: all 0.1s;
+  }
+
+  .ptt-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--orange);
+    opacity: 0.8;
+    transition: all 0.1s;
+  }
+
+  /* Recording state */
+  .ptt-btn.recording {
+    background: radial-gradient(circle at 35% 35%, #3a1500, #2a0d00);
+    border-color: var(--orange);
+    box-shadow: 
+      0 0 0 2px var(--orange),
+      0 0 60px var(--orange-glow),
+      0 0 120px rgba(255,107,0,0.2),
+      inset 0 2px 4px rgba(255,255,255,0.05);
+    transform: scale(0.96);
+  }
+
+  .ptt-btn.recording .ptt-ring {
+    border-color: var(--orange);
+    box-shadow: 0 0 20px var(--orange-glow);
+    animation: ring-pulse 0.8s ease-in-out infinite;
+  }
+
+  .ptt-btn.recording .ptt-ring-2 {
+    border-color: rgba(255,107,0,0.3);
+    animation: ring-pulse-2 0.8s ease-in-out infinite 0.2s;
+  }
+
+  @keyframes ring-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.05); opacity: 0.6; }
+  }
+
+  @keyframes ring-pulse-2 {
+    0%, 100% { transform: scale(1); opacity: 0.5; }
+    50% { transform: scale(1.1); opacity: 0.2; }
+  }
+
+  /* Playing state */
+  .ptt-btn.playing {
+    background: radial-gradient(circle at 35% 35%, #001a0d, #000d07);
+    border-color: var(--green);
+    box-shadow: 
+      0 0 0 2px var(--green),
+      0 0 40px rgba(0,255,136,0.3),
+      inset 0 2px 4px rgba(255,255,255,0.05);
+  }
+
+  .ptt-btn.playing .ptt-icon { color: var(--green); }
+  .ptt-btn.playing .ptt-label { color: var(--green); }
+  .ptt-btn.playing .ptt-ring { border-color: var(--green); }
+
+  /* State display */
+  .state-display {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-align: center;
+    height: 20px;
+    transition: all 0.2s;
+    margin-bottom: 32px;
+    text-transform: uppercase;
+  }
+
+  .state-display.recording { color: var(--orange); }
+  .state-display.playing { color: var(--green); }
+
+  /* Message log */
+  .log-panel {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .log-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .log-header-text {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+  }
+
+  .log-list {
+    max-height: 140px;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+
+  .log-list::-webkit-scrollbar { width: 4px; }
+  .log-list::-webkit-scrollbar-track { background: transparent; }
+  .log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    animation: slideIn 0.2s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .log-dot.sent { background: var(--orange); }
+  .log-dot.received { background: var(--green); }
+
+  .log-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .log-who {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+  }
+
+  .log-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    opacity: 0.5;
+    flex-shrink: 0;
+  }
+
+  .log-empty {
+    padding: 20px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    text-align: center;
+    letter-spacing: 2px;
+    opacity: 0.5;
+  }
+
+  .disconnect-btn {
+    margin-top: 20px;
+    background: transparent;
+    border: 1px solid #2a2a2a;
+    border-radius: 3px;
+    padding: 10px 24px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .disconnect-btn:hover {
+    border-color: var(--red);
+    color: var(--red);
+  }
+
+  /* Error toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #1a0808;
+    border: 1px solid var(--red);
+    border-radius: 4px;
+    padding: 12px 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--red);
+    transition: transform 0.3s;
+    z-index: 200;
+    white-space: nowrap;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* User name badge */
+  .user-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== CONNECT SCREEN ===== -->
+<div class="screen active" id="connectScreen">
+  <div class="logo">Walkie-Talkie PWA</div>
+  <div class="app-title">TalkBox</div>
+  <div class="app-subtitle">PUSH · TO · TALK</div>
+
+  <div class="panel">
+    <label class="field-label">// TVOJE MENO</label>
+    <input class="name-input" id="nameInput" type="text" placeholder="NAPR. ADAM" maxlength="12" autocomplete="off">
+
+    <label class="field-label">// KÓD MIESTNOSTI</label>
+    <input class="room-input" id="roomInput" type="text" placeholder="ALFA-42" maxlength="10" autocomplete="off">
+
+    <button class="connect-btn" onclick="connect()">PRIPOJIŤ →</button>
+  </div>
+
+  <div class="hint">
+    Zadaj rovnaký kód na oboch telefónoch.<br>
+    Kód si môžeš ľubovoľne vymyslieť.
+  </div>
+</div>
+
+<!-- ===== MAIN SCREEN ===== -->
+<div class="screen" id="mainScreen">
+  <div class="top-bar">
+    <div class="room-info">
+      <div class="room-label">// MIESTNOSŤ</div>
+      <div class="room-name" id="roomDisplay">---</div>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot offline" id="statusDot"></div>
+      <div class="status-text" id="statusText">ČAKÁM</div>
+    </div>
+  </div>
+
+  <div class="vu-display" id="vuDisplay">
+    <!-- bars generated by JS -->
+  </div>
+
+  <div class="ptt-container" id="pttContainer">
+    <div class="ptt-ring" id="pttRing"></div>
+    <div class="ptt-ring-2" id="pttRing2"></div>
+    <button class="ptt-btn" id="pttBtn"
+      ontouchstart="startRecording(event)"
+      ontouchend="stopRecording(event)"
+      onmousedown="startRecording(event)"
+      onmouseup="stopRecording(event)"
+      onmouseleave="stopRecording(event)">
+      <svg class="ptt-icon" id="pttIcon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="16" y="4" width="16" height="28" rx="8" fill="currentColor" opacity="0.9"/>
+        <path d="M8 26C8 35.94 15.16 44 24 44C32.84 44 40 35.94 40 26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <line x1="24" y1="44" x2="24" y2="48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <line x1="16" y1="48" x2="32" y2="48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="ptt-label" id="pttLabel">DRŽI</div>
+    </button>
+  </div>
+
+  <div class="state-display" id="stateDisplay">pripravený</div>
+
+  <div class="log-panel">
+    <div class="log-header">
+      <div class="log-header-text">// HISTÓRIA SPRÁV</div>
+    </div>
+    <div class="log-list" id="logList">
+      <div class="log-empty" id="logEmpty">žiadne správy</div>
+    </div>
+  </div>
+
+  <button class="disconnect-btn" onclick="disconnect()">ODPOJIŤ</button>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIG – zmeň SERVER_URL na adresu tvojho signaling servera
+// ============================================================
+const SERVER_URL = 'wss://YOUR-SERVER-URL.railway.appwalkietalkie-production-caff.up.railway.app';
+
+// ============================================================
+let ws = null;
+let myName = '';
+let roomId = '';
+let peerOnline = false;
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let analyser = null;
+let animFrame = null;
+const VU_BARS = 32;
+
+// Build VU meter bars
+const vuDisplay = document.getElementById('vuDisplay');
+for (let i = 0; i < VU_BARS; i++) {
+  const bar = document.createElement('div');
+  bar.className = 'vu-bar';
+  bar.id = `bar-${i}`;
+  vuDisplay.appendChild(bar);
+}
+
+function showToast(msg, duration = 3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+function connect() {
+  myName = document.getElementById('nameInput').value.trim().toUpperCase() || 'ANON';
+  roomId = document.getElementById('roomInput').value.trim().toUpperCase();
+  if (!roomId) { showToast('Zadaj kód miestnosti'); return; }
+
+  document.getElementById('connectScreen').classList.remove('active');
+  document.getElementById('mainScreen').classList.add('active');
+  document.getElementById('roomDisplay').textContent = roomId;
+
+  initWebSocket();
+}
+
+function disconnect() {
+  if (ws) ws.close();
+  stopVU();
+  document.getElementById('mainScreen').classList.remove('active');
+  document.getElementById('connectScreen').classList.add('active');
+  setStatus('offline', 'ČAKÁM');
+  document.getElementById('logList').innerHTML = '<div class="log-empty" id="logEmpty">žiadne správy</div>';
+}
+
+function initWebSocket() {
+  ws = new WebSocket(SERVER_URL);
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'join', room: roomId, name: myName }));
+    setStatus('offline', 'ČAKÁM NA PARTNERA');
+  };
+
+  ws.onmessage = async (evt) => {
+    const data = JSON.parse(evt.data);
+
+    if (data.type === 'peer_joined') {
+      peerOnline = true;
+      setStatus('online', data.name + ' ONLINE');
+    }
+    if (data.type === 'peer_left') {
+      peerOnline = false;
+      setStatus('offline', 'PARTNER OFFLINE');
+    }
+    if (data.type === 'audio') {
+      // Received audio from peer
+      const binary = atob(data.data);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: data.mimeType || 'audio/webm' });
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      setPttState('playing', data.name);
+      audio.play();
+      audio.onended = () => {
+        setPttState('idle', '');
+        URL.revokeObjectURL(url);
+      };
+      addLog('received', data.name);
+    }
+  };
+
+  ws.onerror = () => showToast('Chyba pripojenia – skontroluj server URL');
+  ws.onclose = () => {
+    peerOnline = false;
+    setStatus('offline', 'ODPOJENÝ');
+  };
+}
+
+function setStatus(state, text) {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  dot.className = 'status-dot ' + state;
+  txt.textContent = text;
+}
+
+function setPttState(state, senderName) {
+  const btn = document.getElementById('pttBtn');
+  const label = document.getElementById('pttLabel');
+  const stateDisp = document.getElementById('stateDisplay');
+  const icon = document.getElementById('pttIcon');
+
+  btn.className = 'ptt-btn';
+  stateDisp.className = 'state-display';
+
+  if (state === 'recording') {
+    btn.classList.add('recording');
+    stateDisp.classList.add('recording');
+    label.textContent = 'NAHRÁVAM';
+    stateDisp.textContent = '● nahrávam...';
+    setStatus('recording', 'NAHRÁVAM');
+  } else if (state === 'playing') {
+    btn.classList.add('playing');
+    stateDisp.classList.add('playing');
+    label.textContent = 'HRÁM';
+    stateDisp.textContent = '▶ ' + senderName + ' hovorí...';
+    setStatus('online', senderName + ' HOVORÍ');
+  } else {
+    label.textContent = 'DRŽI';
+    stateDisp.textContent = 'pripravený';
+    if (peerOnline) setStatus('online', (document.getElementById('statusText').textContent.includes('ONLINE') ? document.getElementById('statusText').textContent : 'PARTNER ONLINE'));
+  }
+}
+
+async function startRecording(e) {
+  e.preventDefault();
+  if (isRecording) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Nie si pripojený'); return; }
+  if (!peerOnline) { showToast('Partner nie je online'); return; }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    isRecording = true;
+    audioChunks = [];
+    setPttState('recording', '');
+
+    // VU meter
+    const ctx = new AudioContext();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 64;
+    const src = ctx.createMediaStreamSource(stream);
+    src.connect(analyser);
+    animateVU();
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : 'audio/webm';
+
+    mediaRecorder = new MediaRecorder(stream, { mimeType });
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      sendAudio(mimeType);
+    };
+    mediaRecorder.start();
+  } catch (err) {
+    showToast('Mikrofón nedostupný');
+    isRecording = false;
+  }
+}
+
+function stopRecording(e) {
+  e.preventDefault();
+  if (!isRecording) return;
+  isRecording = false;
+  stopVU();
+  setPttState('sending', '');
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+}
+
+function sendAudio(mimeType) {
+  const blob = new Blob(audioChunks, { type: mimeType });
+  const reader = new FileReader();
+  reader.onloadend = () => {
+    const base64 = reader.result.split(',')[1];
+    ws.send(JSON.stringify({ type: 'audio', room: roomId, name: myName, data: base64, mimeType }));
+    setPttState('idle', '');
+    addLog('sent', myName);
+  };
+  reader.readAsDataURL(blob);
+}
+
+function addLog(type, name) {
+  const list = document.getElementById('logList');
+  const empty = document.getElementById('logEmpty');
+  if (empty) empty.remove();
+
+  const now = new Date();
+  const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0') + ':' + now.getSeconds().toString().padStart(2,'0');
+
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  item.innerHTML = `
+    <div class="log-dot ${type}"></div>
+    <div class="log-info">
+      <div class="log-who">${type === 'sent' ? '↑ ODOSLANÉ' : '↓ PRIJATÉ'} · ${name}</div>
+    </div>
+    <div class="log-time">${time}</div>
+  `;
+  list.prepend(item);
+
+  // Keep max 10 items
+  const items = list.querySelectorAll('.log-item');
+  if (items.length > 10) items[items.length - 1].remove();
+}
+
+function animateVU() {
+  if (!analyser) return;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+
+  for (let i = 0; i < VU_BARS; i++) {
+    const bar = document.getElementById(`bar-${i}`);
+    if (!bar) continue;
+    const idx = Math.floor(i * data.length / VU_BARS);
+    const val = data[idx] / 255;
+    const h = Math.max(4, val * 36);
+    const hue = val > 0.7 ? '#FF3344' : val > 0.4 ? '#FF6B00' : '#FF9900';
+    bar.style.height = h + 'px';
+    bar.style.background = isRecording ? hue : '#222';
+  }
+  animFrame = requestAnimationFrame(animateVU);
+}
+
+function stopVU() {
+  if (animFrame) cancelAnimationFrame(animFrame);
+  analyser = null;
+  for (let i = 0; i < VU_BARS; i++) {
+    const bar = document.getElementById(`bar-${i}`);
+    if (bar) { bar.style.height = '4px'; bar.style.background = '#222'; }
+  }
+}
+</script>
+</body>
+</html>
